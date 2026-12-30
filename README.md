@@ -11,7 +11,9 @@ Requisitos (Mac, sin Docker):
 
 ```bash
 brew install openjdk@21 maven kafka
-brew tap mongodb/brew && brew install mongodb-community
+brew tap mongodb/brew
+brew trust --formula mongodb/brew/mongodb-community mongodb/brew/mongodb-database-tools  # Homebrew exige confiar en taps de terceros
+brew install mongodb-community
 export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
 python3 -m venv .local/venv && .local/venv/bin/pip install -r scripts/requirements.txt
 .local/venv/bin/python scripts/demo.py init    # claves de canales y clave maestra
