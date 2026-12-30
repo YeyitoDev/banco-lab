@@ -1,0 +1,34 @@
+server:
+  port: 8080
+  address: 127.0.0.1
+spring:
+  application:
+    name: banco-lab
+  kafka:
+    bootstrap-servers: ${BANCO_KAFKA:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+banco:
+  canales-dir: ${BANCO_CANALES:.local/canales}
+  mongo:
+    uri: ${BANCO_MONGO:mongodb://localhost:27017/?replicaSet=rs0}
+    base: banco_lab
+  kms:
+    clave-maestra: ${BANCO_KMS_CLAVE_MAESTRA:}
+    transporte:
+      - RSA-OAEP-256/A256GCM
+      - ECDH-ES+A256KW/A256GCM
+      - ECDH-ES+A256KW/A256CBC-HS512
+  fraude:
+    maximo-compras: 3
+    ventana: 60s
+  kafka:
+    topico: tarjetas.eventos
+    particiones: 3

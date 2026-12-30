@@ -1,0 +1,518 @@
+openapi: 3.1.0
+info:
+  title: banco-lab
+  version: 0.1.0
+  description: |
+    Toda petición y respuesta de negocio es un JWE compacto que contiene un JWS ES256.
+    Este contrato describe el campo `datos` ya descifrado (contentSchema).
+
+    Petición: `JWE(JWS({iss: canal, aud: "banco-lab", op: ruta, iat, jti, datos}))`, con el kid de firma igual al id del canal.
+    Respuesta: `JWE(JWS({iss: "banco-lab", aud: canal, op, iat, jti, en_respuesta_a, estado, datos | error}))`.
+    Se usa POST incluso para consultar, así ningún dato viaja en la URL.
+servers:
+  - url: http://localhost:8080
+security: []
+paths:
+  /.well-known/jwks.json:
+    get:
+      operationId: jwks
+      summary: Claves públicas del banco; lo único que viaja en claro
+      responses:
+        '200':
+          description: JWKS (RFC 7517)
+          content:
+            application/json:
+              schema: { type: object }
+  /v1/clientes/crear:
+    post:
+      operationId: clientesCrear
+      summary: Crear cliente
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/ClientesCrearDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Cliente' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/clientes/actualizar:
+    post:
+      operationId: clientesActualizar
+      summary: Actualizar datos personales; los campos omitidos no cambian
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/ClientesActualizarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Cliente' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/clientes/consultar:
+    post:
+      operationId: clientesConsultar
+      summary: Consultar cliente
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/ClientesConsultarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Cliente' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/contratos/crear:
+    post:
+      operationId: contratosCrear
+      summary: Crear contrato con línea de crédito
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/ContratosCrearDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Contrato' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/contratos/consultar:
+    post:
+      operationId: contratosConsultar
+      summary: Consultar línea, utilizado y disponible
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/ContratosConsultarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Contrato' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/tarjetas/crear:
+    post:
+      operationId: tarjetasCrear
+      summary: Emitir tarjeta titular, todavía sin contrato
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TarjetasCrearDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Tarjeta' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/tarjetas/crear-adicional:
+    post:
+      operationId: tarjetasCrearAdicional
+      summary: Emitir adicional sobre el contrato de una titular activa
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TarjetasCrearAdicionalDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Tarjeta' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/tarjetas/asociar-contrato:
+    post:
+      operationId: tarjetasAsociarContrato
+      summary: Asociar titular y contrato; activa la tarjeta
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TarjetasAsociarContratoDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Tarjeta' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/tarjetas/bloquear:
+    post:
+      operationId: tarjetasBloquear
+      summary: Bloquear tarjeta
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TarjetasBloquearDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Tarjeta' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/tarjetas/consultar:
+    post:
+      operationId: tarjetasConsultar
+      summary: Consultar tarjeta (número enmascarado)
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TarjetasConsultarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Tarjeta' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/transacciones/comprar:
+    post:
+      operationId: transaccionesComprar
+      summary: Autorizar compra; un rechazo responde 200 con estado RECHAZADA
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TransaccionesComprarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Transaccion' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/transacciones/pagar:
+    post:
+      operationId: transaccionesPagar
+      summary: Pagar deuda del contrato
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TransaccionesPagarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Transaccion' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/transacciones/listar:
+    post:
+      operationId: transaccionesListar
+      summary: Últimas 50 transacciones de la tarjeta
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/TransaccionesListarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/Transacciones' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/kms/rotar:
+    post:
+      operationId: kmsRotar
+      summary: Rotar una clave (solo canal administrador)
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+              contentMediaType: application/json
+              contentSchema: { $ref: '#/components/schemas/KmsRotarDatos' }
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/jose:
+              schema:
+                type: string
+                contentMediaType: application/json
+                contentSchema: { $ref: '#/components/schemas/ClaveRotada' }
+        '401': { $ref: '#/components/responses/NoIdentificado' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  responses:
+    NoIdentificado:
+      description: Sobre inválido, vencido, repetido o de un canal desconocido. Sin cuerpo.
+    Error:
+      description: 403, 404, 409, 422 o 500, también cifrado
+      content:
+        application/jose:
+          schema:
+            type: string
+            contentMediaType: application/json
+            contentSchema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Monto: { type: string, pattern: '^\d{1,9}(\.\d{1,2})?$', examples: ['150.90'] }
+    Error:
+      type: object
+      required: [codigo, mensaje]
+      properties:
+        codigo: { type: string }
+        mensaje: { type: string }
+    ClientesCrearDatos:
+      type: object
+      required: [tipoDocumento, numeroDocumento, nombres, apellidos, email, telefono, direccion]
+      properties:
+        tipoDocumento: { type: string, enum: [DNI, CE, PASAPORTE] }
+        numeroDocumento: { type: string }
+        nombres: { type: string }
+        apellidos: { type: string }
+        email: { type: string }
+        telefono: { type: string }
+        direccion: { type: string }
+    ClientesActualizarDatos:
+      type: object
+      required: [clienteId]
+      properties:
+        clienteId: { type: string }
+        nombres: { type: string }
+        apellidos: { type: string }
+        email: { type: string }
+        telefono: { type: string }
+        direccion: { type: string }
+    ClientesConsultarDatos:
+      type: object
+      required: [clienteId]
+      properties:
+        clienteId: { type: string }
+    ContratosCrearDatos:
+      type: object
+      required: [clienteId, lineaCredito, moneda]
+      properties:
+        clienteId: { type: string }
+        lineaCredito: { $ref: '#/components/schemas/Monto' }
+        moneda: { type: string, enum: [PEN, USD] }
+    ContratosConsultarDatos:
+      type: object
+      required: [contratoId]
+      properties:
+        contratoId: { type: string }
+    TarjetasCrearDatos:
+      type: object
+      required: [clienteId]
+      properties:
+        clienteId: { type: string }
+    TarjetasCrearAdicionalDatos:
+      type: object
+      required: [tarjetaTitularId, clienteId]
+      properties:
+        tarjetaTitularId: { type: string }
+        clienteId: { type: string }
+        topePorCompra: { $ref: '#/components/schemas/Monto' }
+    TarjetasAsociarContratoDatos:
+      type: object
+      required: [tarjetaId, contratoId]
+      properties:
+        tarjetaId: { type: string }
+        contratoId: { type: string }
+    TarjetasBloquearDatos:
+      type: object
+      required: [tarjetaId, motivo]
+      properties:
+        tarjetaId: { type: string }
+        motivo: { type: string }
+    TarjetasConsultarDatos:
+      type: object
+      required: [tarjetaId]
+      properties:
+        tarjetaId: { type: string }
+    TransaccionesComprarDatos:
+      type: object
+      required: [claveIdempotencia, tarjetaId, monto, moneda, comercio]
+      properties:
+        claveIdempotencia: { type: string }
+        tarjetaId: { type: string }
+        monto: { $ref: '#/components/schemas/Monto' }
+        moneda: { type: string, enum: [PEN, USD] }
+        comercio: { type: string }
+    TransaccionesPagarDatos:
+      type: object
+      required: [claveIdempotencia, tarjetaId, monto, moneda]
+      properties:
+        claveIdempotencia: { type: string }
+        tarjetaId: { type: string }
+        monto: { $ref: '#/components/schemas/Monto' }
+        moneda: { type: string, enum: [PEN, USD] }
+    TransaccionesListarDatos:
+      type: object
+      required: [tarjetaId]
+      properties:
+        tarjetaId: { type: string }
+    KmsRotarDatos:
+      type: object
+      required: [uso]
+      properties:
+        uso: { type: string, enum: [TRANSPORTE, FIRMA, EVENTOS, DATOS] }
+    Cliente:
+      type: object
+      properties:
+        clienteId: { type: string }
+        tipoDocumento: { type: string }
+        numeroDocumento: { type: string }
+        nombres: { type: string }
+        apellidos: { type: string }
+        email: { type: string }
+        telefono: { type: string }
+        direccion: { type: string }
+    Contrato:
+      type: object
+      properties:
+        contratoId: { type: string }
+        clienteId: { type: string }
+        moneda: { type: string }
+        lineaCredito: { $ref: '#/components/schemas/Monto' }
+        utilizado: { $ref: '#/components/schemas/Monto' }
+        disponible: { $ref: '#/components/schemas/Monto' }
+        tarjetaTitularId: { type: string }
+    Tarjeta:
+      type: object
+      properties:
+        tarjetaId: { type: string }
+        tipo: { type: string, enum: [TITULAR, ADICIONAL] }
+        estado: { type: string, enum: [EMITIDA, ACTIVA, BLOQUEADA] }
+        clienteId: { type: string }
+        contratoId: { type: string }
+        tarjetaTitularId: { type: string }
+        numero: { type: string }
+        vencimiento: { type: string }
+        topePorCompra: { $ref: '#/components/schemas/Monto' }
+        motivoBloqueo: { type: string }
+    Transaccion:
+      type: object
+      properties:
+        transaccionId: { type: string }
+        tipo: { type: string, enum: [COMPRA, PAGO] }
+        estado: { type: string, enum: [AUTORIZADA, RECHAZADA] }
+        motivo: { type: string }
+        tarjetaId: { type: string }
+        monto: { $ref: '#/components/schemas/Monto' }
+        moneda: { type: string }
+        comercio: { type: string }
+        fecha: { type: string }
+    ClaveRotada:
+      type: object
+      properties:
+        kid: { type: string }
+        algoritmo: { type: string }
+    Transacciones:
+      type: object
+      properties:
+        transacciones:
+          type: array
+          items: { $ref: '#/components/schemas/Transaccion' }
