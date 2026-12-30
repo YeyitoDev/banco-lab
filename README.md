@@ -5,6 +5,10 @@ Java 21 · Spring Boot 3.5 · Kafka · MongoDB · JWE en todas las operaciones d
 
 > Laboratorio con datos ficticios. No usar con tarjetas ni clientes reales.
 
+**Documentación detallada:** [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) explica el flujo completo, los patrones de diseño,
+la capa de seguridad (cifrado y descifrado paso a paso), los riesgos conocidos, los próximos pasos en seguridad
+y la equivalencia de esta arquitectura en AWS, Google Cloud y Azure.
+
 ## Correr
 
 Requisitos (Mac, sin Docker):
@@ -42,6 +46,33 @@ Solo el API, sin Mongo ni Kafka:
 ```bash
 mvn test-compile exec:java -Dexec.classpathScope=test -Dexec.mainClass=com.bancolab.ServidorEnMemoria
 ```
+
+## Verificado de punta a punta
+
+Probado el 30 de diciembre de 2026 en una Mac (Apple Silicon, macOS 26), sin Docker, con servicios reales:
+
+| Componente | Versión |
+|---|---|
+| Java | OpenJDK 21.0.13 (Homebrew) |
+| Maven | 3.10.3 |
+| MongoDB | 9.0.9, replica set `rs0` de un nodo |
+| Kafka | 4.4.0 en modo KRaft (Homebrew) |
+| Python (demo) | 3.13 con jwcrypto |
+
+Resultados:
+
+- `mvn verify`: 19 tests en verde. Usan adaptadores en memoria; **no** prueban MongoDB ni Kafka.
+- `scripts/demo.py` contra el backend con MongoDB y Kafka reales: **"Flujo completo OK"**. Recorre clientes, contrato,
+  titular y adicional, compra, rechazo por tope, pago, rotación de claves de transporte y datos, y bloqueo por fraude
+  (la tercera compra en 60 s bloquea la tarjeta a través de Kafka).
+- La demo se repitió después de **reiniciar el backend**, con claves ya rotadas: los datos de la primera corrida, cifrados con
+  claves retiradas, se siguen descifrando.
+- Revisado directamente en MongoDB: el PAN, los datos personales y el outbox se guardan como JWE.
+- Revisado directamente en Kafka: el tópico `tarjetas.eventos` tiene 3 particiones, los mensajes van cifrados con la tarjeta como key
+  y el grupo `fraude` queda sin retraso (lag 0).
+
+Lo que estas pruebas **no** cubren: varias instancias del backend, fallos de red o de Kafka a mitad del flujo y
+carga concurrente. Faltan pruebas de integración automatizadas (por ejemplo, con Testcontainers).
 
 ## Estructura
 
